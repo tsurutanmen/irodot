@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>いろドット（仮）— 送る</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181c25;
+      --panel-hover: #202634;
+      --border: #2a3142;
+      --text: #eef1f7;
+      --muted: #9aa4b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --ok: #34d399;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-ver {
+      font-size: 0.75rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* 運び方・強さの選択カード */
+    .option-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .option-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .opt-btn {
+      appearance: none;
+      background: #131720;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      position: relative;
+      font-family: inherit;
+    }
+
+    .opt-btn:hover:not(:disabled) {
+      background: var(--panel-hover);
+      border-color: #4b5670;
+    }
+
+    .opt-btn.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.09);
+    }
+
+    .opt-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .opt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      margin-bottom: 4px;
+    }
+
+    .opt-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: block;
+    }
+
+    .tag-wip {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #2b3242;
+      color: var(--muted);
+    }
+
+    /* タブ切替（ファイル / 文字） */
+    .tabs {
+      display: inline-flex;
+      background: #11151e;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 7px 18px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-strong);
+      color: #fff;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 26px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      background: #131720;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .dropzone p {
+      margin: 4px 0;
+    }
+
+    .file-summary {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--ok);
+      word-break: break-all;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      resize: vertical;
+      background: #131720;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+
+    textarea:focus,
+    input[type="password"]:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .text-meta {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* 鍵設定 */
+    .lock-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .lock-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+
+    .passphrase-box {
+      margin-top: 12px;
+      display: none;
+    }
+
+    .passphrase-box.visible {
+      display: block;
+    }
+
+    .passphrase-box input {
+      width: 100%;
+      background: #131720;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* 見込み情報バー */
+    .estimate-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #131720;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+    }
+
+    .estimate-bar strong {
+      color: var(--accent);
+    }
+
+    .advice-warn {
+      font-size: 0.82rem;
+      color: var(--warn);
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .advice-warn.visible {
+      display: block;
+    }
+
+    .single-frame-note {
+      font-size: 0.82rem;
+      color: var(--ok);
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .single-frame-note.visible {
+      display: block;
+    }
+
+    /* アクションボタン */
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      flex: 1 1 200px;
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      background: var(--accent-strong);
+      color: #fff;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent);
+      color: #08121a;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      background: #131720;
+      color: var(--muted);
+      cursor: not-allowed;
+      opacity: 0.6;
+      font-family: inherit;
+    }
+
+    .error-msg {
+      color: var(--danger);
+      font-size: 0.88rem;
+      margin-top: 10px;
+      min-height: 1.2em;
+    }
+
+    /* 全画面再生オーバーレイ */
+    .player-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 12px;
+    }
+
+    .player-overlay.active {
+      display: flex;
+    }
+
+    #dotCanvas {
+      max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 84px);
+      width: auto;
+      height: auto;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: #fff;
+      box-shadow: 0 0 32px rgba(0, 0, 0, 0.7);
+    }
+
+    .player-hud {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(15, 17, 23, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.8rem;
+      color: #d7deec;
+      backdrop-filter: blur(6px);
+    }
+
+    .hud-info {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .hud-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .hud-btn.stop {
+      background: #dc2626;
+      border-color: #ef4444;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>いろドット（仮）— 送る</h1>
+      <span class="badge-ver">仕様 v0.2 / 段 2</span>
+    </header>
+
+    <!-- 運び方（仕様 4.7） -->
+    <section class="card">
+      <div class="card-title">
+        <span>運び方</span>
+        <span style="font-weight:400;font-size:0.78rem;">いまは「直接」のみ利用できます</span>
+      </div>
+      <div class="option-grid" id="transportGroup">
+        <button type="button" class="opt-btn selected" data-transport="direct">
+          <div class="opt-head"><span>直接</span></div>
+          <span class="opt-sub">データそのものを点で送る（ネット不要・1対多）</span>
+        </button>
+        <button type="button" class="opt-btn" data-transport="p2p" disabled title="段 8 で実装予定">
+          <div class="opt-head">
+            <span>P2P</span>
+            <span class="tag-wip">準備中</span>
+          </div>
+          <span class="opt-sub">同じ Wi-Fi 等で大容量を直接送る（1対1）</span>
+        </button>
+        <button type="button" class="opt-btn" data-transport="storage" disabled title="段 9 で実装予定">
+          <div class="opt-head">
+            <span>置き場</span>
+            <span class="tag-wip">準備中</span>
+          </div>
+          <span class="opt-sub">暗号化して置き、場所と鍵を点で送る（1対多）</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 1. ファイルを選ぶか、文字を打つ -->
+    <section class="card">
+      <div class="card-title">1. 送るもの</div>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" id="tabFile" role="tab" aria-selected="true">ファイル</button>
+        <button type="button" class="tab-btn" id="tabText" role="tab" aria-selected="false">文字</button>
+      </div>
+
+      <div id="panelFile">
+        <div class="dropzone" id="dropzone">
+          <p><strong>クリックしてファイルを選ぶ</strong> または ここにドロップ</p>
+          <p style="font-size:0.82rem;color:var(--muted);">写真・PDF・zip など何でも送れます</p>
+          <div class="file-summary" id="fileSummary"></div>
+        </div>
+        <input type="file" id="fileInput" class="hidden" />
+      </div>
+
+      <div id="panelText" class="hidden">
+        <textarea id="textInput" placeholder="URL・メモ・パスワードなどを入力してください"></textarea>
+        <div class="text-meta" id="textMeta">0 バイト</div>
+      </div>
+    </section>
+
+    <!-- 2. 強さを選ぶ -->
+    <section class="card">
+      <div class="card-title">2. 強さ</div>
+      <div class="option-grid" id="modeGroup">
+        <button type="button" class="opt-btn" data-mode="hard">
+          <div class="opt-head"><span>かたい</span></div>
+          <span class="opt-sub">4色・48×48・6コマ/秒<br />スマホ同士、暗い場所</span>
+        </button>
+        <button type="button" class="opt-btn selected" data-mode="normal">
+          <div class="opt-head"><span>ふつう</span></div>
+          <span class="opt-sub">8色・64×64・10コマ/秒<br />PC からスマホ</span>
+        </button>
+        <button type="button" class="opt-btn" data-mode="fast">
+          <div class="opt-head"><span>はやい</span></div>
+          <span class="opt-sub">8色・128×128・30コマ/秒<br />画面共有、動画ファイル</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 鍵をかけるか選ぶ -->
+    <section class="card">
+      <div class="card-title">3. 鍵（任意）</div>
+      <label class="lock-row">
+        <input type="checkbox" id="useLock" />
+        <span>合言葉で暗号化する（PBKDF2 + AES-GCM / ファイル名も隠す）</span>
+      </label>
+      <div class="passphrase-box" id="passphraseBox">
+        <input type="password" id="passphraseInput" placeholder="合言葉を入力" autocomplete="off" />
+        <div class="hint">受ける側で同じ合言葉を入れないと中身もファイル名も開きません。</div>
+      </div>
+    </section>
+
+    <!-- 見込みと実行ボタン -->
+    <section class="card">
+      <div class="estimate-bar" id="estimateBar">
+        <span id="estTarget">送るものを選んでください</span>
+        <span id="estTime"></span>
+      </div>
+      <div class="single-frame-note" id="singleFrameNote">
+        小さいデータのため、1 枚の静止画だけで届きます（そのまま表示し続けます）。
+      </div>
+      <div class="advice-warn" id="adviceWarn">
+        データが大きめです。「はやい」と画面共有（または動画書き出し）をおすすめします。
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="btnStart" disabled>流す</button>
+        <button type="button" class="btn-secondary" disabled title="段 5 で実装予定">動画に書き出す（準備中）</button>
+        <button type="button" class="btn-secondary" disabled title="段 5 で実装予定">配信用の URL（準備中）</button>
+      </div>
+      <div class="error-msg" id="errorMsg"></div>
+    </section>
+  </div>
+
+  <!-- 全画面表示オーバーレイ -->
+  <div class="player-overlay" id="playerOverlay">
+    <canvas id="dotCanvas"></canvas>
+    <div class="player-hud">
+      <div class="hud-info">
+        <span id="hudName">-</span>
+        <span id="hudSize">-</span>
+        <span id="hudEst">-</span>
+        <span id="hudFrame">コマ #0</span>
+      </div>
+      <div class="hud-actions">
+        <button type="button" class="hud-btn" id="btnFullscreen">全画面</button>
+        <button type="button" class="hud-btn stop" id="btnStop">止める</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      IrodotSender,
+      estimateTransfer,
+      getMode,
+      TRANSPORT,
+    } from './src/codec/index.js';
+
+    // 状態
+    let inputKind = 'file'; // 'file' | 'text'
+    let selectedFile = null;
+    let selectedMode = 'normal';
+    let activeSender = null;
+    let timerId = null;
+
+    // 要素参照
+    const tabFile = document.getElementById('tabFile');
+    const tabText = document.getElementById('tabText');
+    const panelFile = document.getElementById('panelFile');
+    const panelText = document.getElementById('panelText');
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const fileSummary = document.getElementById('fileSummary');
+    const textInput = document.getElementById('textInput');
+    const textMeta = document.getElementById('textMeta');
+    const modeGroup = document.getElementById('modeGroup');
+    const useLock = document.getElementById('useLock');
+    const passphraseBox = document.getElementById('passphraseBox');
+    const passphraseInput = document.getElementById('passphraseInput');
+    const estTarget = document.getElementById('estTarget');
+    const estTime = document.getElementById('estTime');
+    const singleFrameNote = document.getElementById('singleFrameNote');
+    const adviceWarn = document.getElementById('adviceWarn');
+    const btnStart = document.getElementById('btnStart');
+    const errorMsg = document.getElementById('errorMsg');
+
+    const playerOverlay = document.getElementById('playerOverlay');
+    const dotCanvas = document.getElementById('dotCanvas');
+    const hudName = document.getElementById('hudName');
+    const hudSize = document.getElementById('hudSize');
+    const hudEst = document.getElementById('hudEst');
+    const hudFrame = document.getElementById('hudFrame');
+    const btnFullscreen = document.getElementById('btnFullscreen');
+    const btnStop = document.getElementById('btnStop');
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function formatDuration(sec) {
+      if (sec < 1) return '1 秒未満';
+      if (sec < 60) return `約 ${Math.ceil(sec)} 秒`;
+      const m = Math.floor(sec / 60);
+      const s = Math.ceil(sec % 60);
+      return `約 ${m} 分 ${s} 秒`;
+    }
+
+    function getCurrentInputInfo() {
+      if (inputKind === 'file') {
+        if (!selectedFile) return null;
+        return { name: selectedFile.name, size: selectedFile.size };
+      }
+      const val = textInput.value;
+      if (!val.length) return null;
+      const bytes = new TextEncoder().encode(val);
+      return { name: '文字データ', size: bytes.length };
+    }
+
+    function updateEstimateUI() {
+      errorMsg.textContent = '';
+      const info = getCurrentInputInfo();
+      const mode = getMode(selectedMode);
+
+      if (!info) {
+        estTarget.textContent = '送るものを選んでください';
+        estTime.textContent = '';
+        singleFrameNote.classList.remove('visible');
+        adviceWarn.classList.remove('visible');
+        btnStart.disabled = true;
+        return;
+      }
+
+      // 包みメタデータ分（約 160B）を見込んで計算
+      const est = estimateTransfer(info.size + 160, selectedMode);
+      estTarget.textContent = `${info.name}（${formatBytes(info.size)}）`;
+      estTime.innerHTML = est.isSingleFrame
+        ? `<strong>1 枚（静止画）</strong>`
+        : `見込み <strong>${formatDuration(est.estimatedSeconds)}</strong>（${mode.label}・${mode.fps}fps）`;
+
+      singleFrameNote.classList.toggle('visible', est.isSingleFrame);
+      adviceWarn.classList.toggle('visible', selectedMode !== 'fast' && est.estimatedSeconds >= 60);
+      btnStart.disabled = false;
+    }
+
+    // タブ切替
+    tabFile.addEventListener('click', () => {
+      inputKind = 'file';
+      tabFile.classList.add('active');
+      tabText.classList.remove('active');
+      panelFile.classList.remove('hidden');
+      panelText.classList.add('hidden');
+      updateEstimateUI();
+    });
+
+    tabText.addEventListener('click', () => {
+      inputKind = 'text';
+      tabText.classList.add('active');
+      tabFile.classList.remove('active');
+      panelText.classList.remove('hidden');
+      panelFile.classList.add('hidden');
+      updateEstimateUI();
+    });
+
+    // ファイル選択・ドラッグ＆ドロップ
+    function setFile(file) {
+      selectedFile = file || null;
+      if (selectedFile) {
+        fileSummary.textContent = `選択中: ${selectedFile.name}（${formatBytes(selectedFile.size)}）`;
+      } else {
+        fileSummary.textContent = '';
+      }
+      updateEstimateUI();
+    }
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => setFile(fileInput.files[0]));
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        setFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // 文字入力
+    textInput.addEventListener('input', () => {
+      const len = new TextEncoder().encode(textInput.value).length;
+      textMeta.textContent = `${formatBytes(len)}`;
+      updateEstimateUI();
+    });
+
+    // 強さ選択
+    modeGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mode]');
+      if (!btn) return;
+      selectedMode = btn.dataset.mode;
+      for (const b of modeGroup.querySelectorAll('button[data-mode]')) {
+        b.classList.toggle('selected', b === btn);
+      }
+      updateEstimateUI();
+    });
+
+    // 鍵トグル
+    useLock.addEventListener('change', () => {
+      passphraseBox.classList.toggle('visible', useLock.checked);
+      if (useLock.checked) passphraseInput.focus();
+    });
+
+    // 再生停止
+    function stopPlayback() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      activeSender = null;
+      playerOverlay.classList.remove('active');
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    btnStop.addEventListener('click', stopPlayback);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && playerOverlay.classList.contains('active')) {
+        stopPlayback();
+      }
+    });
+
+    btnFullscreen.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        playerOverlay.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+
+    // 「流す」開始
+    btnStart.addEventListener('click', async () => {
+      errorMsg.textContent = '';
+      const passphrase = useLock.checked ? passphraseInput.value : '';
+      if (useLock.checked && !passphrase) {
+        errorMsg.textContent = '合言葉を入力してください。';
+        passphraseInput.focus();
+        return;
+      }
+
+      btnStart.disabled = true;
+      btnStart.textContent = '準備中...';
+
+      try {
+        let payloadData;
+        let name = '';
+        let mime = '';
+        let isText = false;
+
+        if (inputKind === 'file') {
+          if (!selectedFile) throw new Error('ファイルを選んでください');
+          const buf = await selectedFile.arrayBuffer();
+          payloadData = new Uint8Array(buf);
+          name = selectedFile.name;
+          mime = selectedFile.type || 'application/octet-stream';
+          isText = false;
+        } else {
+          if (!textInput.value.length) throw new Error('文字を入力してください');
+          payloadData = textInput.value;
+          name = 'text.txt';
+          mime = 'text/plain; charset=utf-8';
+          isText = true;
+        }
+
+        activeSender = await IrodotSender.create({
+          modeKey: selectedMode,
+          data: payloadData,
+          name,
+          mime,
+          isText,
+          transport: TRANSPORT.DIRECT,
+          passphrase,
+        });
+
+        const est = activeSender.estimate;
+        hudName.textContent = isText ? '文字データ' : name;
+        hudSize.textContent = formatBytes(activeSender.meta.size);
+        hudEst.textContent = activeSender.isSingleFrame
+          ? '1 枚静止画'
+          : `見込み ${formatDuration(est.estimatedSeconds)}（${activeSender.mode.label} / ${activeSender.mode.fps}fps）`;
+
+        playerOverlay.classList.add('active');
+
+        const drawNext = () => {
+          if (!activeSender) return;
+          const res = activeSender.nextFrameToCanvas(dotCanvas);
+          hudFrame.textContent = activeSender.isSingleFrame
+            ? '静止画（1 / 1 コマ）'
+            : `コマ #${res.frameIndex + 1}（ブロック数 ${activeSender.numBlocks}）`;
+        };
+
+        // 最初の 1 コマを描画
+        drawNext();
+
+        // 1 枚に収まる場合は静止画のまま保持、複数コマなら指定 FPS で流し続ける
+        if (!activeSender.isSingleFrame) {
+          const intervalMs = Math.round(1000 / activeSender.mode.fps);
+          timerId = setInterval(drawNext, intervalMs);
+        }
+      } catch (err) {
+        errorMsg.textContent = err?.message || '開始できませんでした';
+        stopPlayback();
+      } finally {
+        btnStart.textContent = '流す';
+        updateEstimateUI();
+      }
+    });
+
+    updateEstimateUI();
+  </script>
+</body>
+</html>

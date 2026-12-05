@@ -1,0 +1,9 @@
+{
+  "name": "irodot",
+  "version": "0.1.0",
+  "description": "いろドット（仮）- 画面の色の点でファイルや文字を送るツール",
+  "type": "module",
+  "scripts": {
+    "test": "node test/run.js"
+  }
+}

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>いろドット（仮）— 受ける画面 自動試験 (WebM 録画 → 復号)</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181c25;
+      --border: #2a3142;
+      --text: #eef1f7;
+      --muted: #9aa4b8;
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --danger: #f87171;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1020px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 8px; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin: 0 0 16px; }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #1f2735;
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.stop { background: #991b1b; border-color: #ef4444; color: #fff; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .status {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 0.86rem;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { background: #131720; color: var(--muted); font-weight: 700; }
+    .pass { color: var(--ok); font-weight: 700; }
+    .fail { color: var(--danger); font-weight: 700; }
+    .running { color: var(--accent); font-weight: 700; }
+    .wait { color: var(--muted); }
+    .preview-row {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      margin-top: 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    #recCanvas {
+      width: 180px;
+      height: 180px;
+      background: #fff;
+      image-rendering: pixelated;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>いろドット（仮）受ける画面 自動試験 (MediaRecorder WebM → 復号)</h1>
+    <p class="sub">
+      send.html と同じ描画で点の動画を MediaRecorder (WebM) に録画し、receive.html と同じ読み取りエンジンで復号して SHA-256 が一致するか自動で検証します（1KB / 100KB / 1MB × 全 3 段）。
+    </p>
+
+    <div class="bar">
+      <button type="button" class="primary" id="btnRun">すべて実行</button>
+      <button type="button" class="stop" id="btnStop" disabled>中止</button>
+      <button type="button" id="btnCopyMd" disabled>結果を Markdown でコピー</button>
+    </div>
+
+    <div class="status" id="liveStatus">初期化中...</div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>大きさ</th>
+          <th>強さ</th>
+          <th>ブロック数</th>
+          <th>録画コマ数</th>
+          <th>WebM 容量</th>
+          <th>届いた / 失敗</th>
+          <th>RS 訂正</th>
+          <th>所要時間</th>
+          <th>結果</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+
+    <div class="preview-row">
+      <canvas id="recCanvas"></canvas>
+      <div>
+        <div><strong>使用コーデック:</strong> <span id="mimeInfo">-</span></div>
+        <div><strong>録画方式:</strong> <code>canvas.captureStream(0)</code> + <code>MediaRecorder</code> (WebM)</div>
+        <div><strong>注記:</strong> WebM の不可逆圧縮で画質が落ちた場合にどの組み合わせが戻るか・戻らないかをそのまま記録します。</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      IrodotSender,
+      unpackEnvelope,
+      sha256Hex,
+      getMode,
+    } from '../src/codec/index.js';
+    import { decodeVideoBlob } from '../src/receiver-engine.js';
+
+    const TEST_CASES = [
+      { sizeLabel: '1KB', bytes: 1024, modeKey: 'hard' },
+      { sizeLabel: '1KB', bytes: 1024, modeKey: 'normal' },
+      { sizeLabel: '1KB', bytes: 1024, modeKey: 'fast' },
+      { sizeLabel: '100KB', bytes: 100 * 1024, modeKey: 'hard' },
+      { sizeLabel: '100KB', bytes: 100 * 1024, modeKey: 'normal' },
+      { sizeLabel: '100KB', bytes: 100 * 1024, modeKey: 'fast' },
+      { sizeLabel: '1MB', bytes: 1024 * 1024, modeKey: 'fast' },
+      { sizeLabel: '1MB', bytes: 1024 * 1024, modeKey: 'normal' },
+      { sizeLabel: '1MB', bytes: 1024 * 1024, modeKey: 'hard' },
+    ];
+
+    const tbody = document.getElementById('tbody');
+    const liveStatus = document.getElementById('liveStatus');
+    const recCanvas = document.getElementById('recCanvas');
+    const mimeInfo = document.getElementById('mimeInfo');
+    const btnRun = document.getElementById('btnRun');
+    const btnStop = document.getElementById('btnStop');
+    const btnCopyMd = document.getElementById('btnCopyMd');
+
+    let abortCtrl = null;
+    let results = [];
+
+    function pickWebmMime() {
+      const candidates = [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+      ];
+      for (const m of candidates) {
+        if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) {
+          return m;
+        }
+      }
+      return '';
+    }
+
+    const webmMime = pickWebmMime();
+    mimeInfo.textContent = webmMime || '未対応';
+
+    function makeRandomBytes(len, seed) {
+      const out = new Uint8Array(len);
+      let s = seed >>> 0;
+      for (let i = 0; i < len; i++) {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        out[i] = (s >>> 24) & 0xff;
+      }
+      return out;
+    }
+
+    function formatBytes(b) {
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderTable() {
+      tbody.innerHTML = '';
+      for (let i = 0; i < TEST_CASES.length; i++) {
+        const tc = TEST_CASES[i];
+        const r = results[i] || { state: 'wait' };
+        const mode = getMode(tc.modeKey);
+        const tr = document.createElement('tr');
+        const cls =
+          r.state === 'pass' ? 'pass' :
+          r.state === 'fail' ? 'fail' :
+          r.state === 'running' ? 'running' : 'wait';
+        tr.innerHTML = `
+          <td>${tc.sizeLabel}</td>
+          <td>${mode.label} (${tc.modeKey})</td>
+          <td>${r.numBlocks ?? '-'}</td>
+          <td>${r.recordedFrames ?? '-'}</td>
+          <td>${r.webmSize != null ? formatBytes(r.webmSize) : '-'}</td>
+          <td>${r.validFrames != null ? `${r.validFrames} / ${r.rejectedFrames}` : '-'}</td>
+          <td>${r.rsFixed ?? '-'}</td>
+          <td>${r.elapsedSec != null ? `${r.elapsedSec.toFixed(1)} s` : '-'}</td>
+          <td class="${cls}">${r.message || '待機中'}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    /**
+     * send.html と同じ IrodotSender でキャンバスに描画し、MediaRecorder で WebM に録画する
+     */
+    async function recordSenderToWebM(sender, totalFrames, signal, onFrame) {
+      const stream = recCanvas.captureStream(0);
+      const [track] = stream.getVideoTracks();
+      const chunks = [];
+      const recorder = new MediaRecorder(stream, {
+        mimeType: webmMime || undefined,
+        videoBitsPerSecond: 12_000_000,
+      });
+
+      const stopped = new Promise((resolve, reject) => {
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        recorder.onstop = () => resolve(new Blob(chunks, { type: webmMime || 'video/webm' }));
+        recorder.onerror = (e) => reject(e.error || new Error('MediaRecorder error'));
+      });
+
+      recorder.start();
+
+      // 録画の 1 コマ間隔（MediaRecorder が確実に各コマを取り込めるよう 34ms ≒ 30fps）
+      const frameDelayMs = 34;
+      for (let f = 0; f < totalFrames; f++) {
+        if (signal.aborted) break;
+        sender.nextFrameToCanvas(recCanvas);
+        if (typeof track.requestFrame === 'function') {
+          track.requestFrame();
+        }
+        onFrame?.(f + 1, totalFrames);
+        await new Promise((r) => setTimeout(r, frameDelayMs));
+      }
+
+      recorder.stop();
+      const blob = await stopped;
+      for (const t of stream.getTracks()) t.stop();
+      return blob;
+    }
+
+    async function runAll() {
+      if (!webmMime) {
+        liveStatus.textContent = 'このブラウザは MediaRecorder の WebM 録画に対応していません。';
+        return;
+      }
+      if (abortCtrl) abortCtrl.abort();
+      abortCtrl = new AbortController();
+      const signal = abortCtrl.signal;
+
+      btnRun.disabled = true;
+      btnStop.disabled = false;
+      btnCopyMd.disabled = true;
+      results = TEST_CASES.map(() => ({ state: 'wait', message: '待機中' }));
+      renderTable();
+
+      let passCount = 0;
+      let failCount = 0;
+
+      for (let i = 0; i < TEST_CASES.length; i++) {
+        if (signal.aborted) break;
+        const tc = TEST_CASES[i];
+        const mode = getMode(tc.modeKey);
+        const t0 = performance.now();
+
+        results[i] = { state: 'running', message: '準備中...' };
+        renderTable();
+
+        try {
+          const raw = makeRandomBytes(tc.bytes, 0x3000 + i * 97);
+          const expectedHash = await sha256Hex(raw);
+
+          const sender = await IrodotSender.create({
+            modeKey: tc.modeKey,
+            data: raw,
+            name: `selftest-${tc.sizeLabel}-${tc.modeKey}.bin`,
+            mime: 'application/octet-stream',
+          });
+
+          // 系統的フェーズ + 余裕分の修復コマ（1枚なら 3 コマ同じ絵を録って確実に読めるように）
+          const totalFrames = sender.isSingleFrame
+            ? 3
+            : Math.ceil(sender.numBlocks * 1.25) + 4;
+
+          results[i].numBlocks = sender.numBlocks;
+          results[i].recordedFrames = totalFrames;
+          renderTable();
+
+          liveStatus.textContent = `[${i + 1}/${TEST_CASES.length}] ${tc.sizeLabel} / ${mode.label} — WebM 録画中...`;
+          const webmBlob = await recordSenderToWebM(sender, totalFrames, signal, (cur, tot) => {
+            if (cur === 1 || cur % 15 === 0 || cur === tot) {
+              results[i].message = `録画中 ${cur}/${tot}`;
+              renderTable();
+            }
+          });
+          if (signal.aborted) break;
+
+          results[i].webmSize = webmBlob.size;
+          results[i].message = '復号中...';
+          renderTable();
+
+          liveStatus.textContent = `[${i + 1}/${TEST_CASES.length}] ${tc.sizeLabel} / ${mode.label} — WebM を 1 コマずつ復号中...`;
+          const decoded = await decodeVideoBlob(webmBlob, {
+            signal,
+            onProgress: (st) => {
+              results[i].validFrames = st.validFrames;
+              results[i].rejectedFrames = st.rejectedFrames;
+              results[i].rsFixed = st.totalCorrectedErrors;
+              if (st.totalFramesTried % 10 === 0 || st.completed) {
+                results[i].message = `復号中 ${st.decodedCount}/${st.numBlocks || sender.numBlocks}`;
+                renderTable();
+              }
+            },
+          });
+          if (signal.aborted) break;
+
+          const elapsedSec = (performance.now() - t0) / 1000;
+          results[i].elapsedSec = elapsedSec;
+          results[i].validFrames = decoded.stats.validFrames;
+          results[i].rejectedFrames = decoded.stats.rejectedFrames;
+          results[i].rsFixed = decoded.stats.totalCorrectedErrors;
+
+          if (!decoded.completed || !decoded.rawEnvelope) {
+            results[i].state = 'fail';
+            results[i].message = `未完了 (${decoded.stats.decodedCount}/${sender.numBlocks})`;
+            failCount++;
+          } else {
+            const unpacked = await unpackEnvelope(decoded.rawEnvelope);
+            if (unpacked.sha256 === expectedHash && unpacked.data.length === raw.length) {
+              results[i].state = 'pass';
+              results[i].message = `PASS (SHA-256 一致)`;
+              passCount++;
+            } else {
+              results[i].state = 'fail';
+              results[i].message = 'FAIL (SHA-256 不一致)';
+              failCount++;
+            }
+          }
+        } catch (err) {
+          results[i].state = 'fail';
+          results[i].elapsedSec = (performance.now() - t0) / 1000;
+          results[i].message = `FAIL (${err.message || err})`;
+          failCount++;
+        }
+        renderTable();
+      }
+
+      liveStatus.textContent = signal.aborted
+        ? `中止しました（完了分: PASS ${passCount} / FAIL ${failCount}）`
+        : `完了: PASS ${passCount} / ${TEST_CASES.length}, FAIL ${failCount}`;
+      btnRun.disabled = false;
+      btnStop.disabled = true;
+      btnCopyMd.disabled = false;
+    }
+
+    btnRun.addEventListener('click', runAll);
+    btnStop.addEventListener('click', () => abortCtrl?.abort());
+    btnCopyMd.addEventListener('click', async () => {
+      const lines = [
+        '| 大きさ | 強さ | ブロック数 | 録画コマ数 | WebM 容量 | 届いた / 失敗 | RS 訂正 | 所要時間 | 結果 |',
+        '|---|---|---|---|---|---|---|---|---|',
+      ];
+      for (let i = 0; i < TEST_CASES.length; i++) {
+        const tc = TEST_CASES[i];
+        const r = results[i] || {};
+        lines.push(
+          `| ${tc.sizeLabel} | ${getMode(tc.modeKey).label} (${tc.modeKey}) | ${r.numBlocks ?? '-'} | ${r.recordedFrames ?? '-'} | ${r.webmSize != null ? formatBytes(r.webmSize) : '-'} | ${r.validFrames != null ? `${r.validFrames} / ${r.rejectedFrames}` : '-'} | ${r.rsFixed ?? '-'} | ${r.elapsedSec != null ? `${r.elapsedSec.toFixed(1)}s` : '-'} | ${r.message || '-'} |`
+        );
+      }
+      await navigator.clipboard.writeText(lines.join('\n'));
+      btnCopyMd.textContent = 'コピーしました';
+      setTimeout(() => { btnCopyMd.textContent = '結果を Markdown でコピー'; }, 1800);
+    });
+
+    // ページを開いたら自動で試験開始
+    renderTable();
+    runAll();
+  </script>
+</body>
+</html>

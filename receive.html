@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>いろドット（仮）— 受ける</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181c25;
+      --panel-hover: #202634;
+      --border: #2a3142;
+      --text: #eef1f7;
+      --muted: #9aa4b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --ok: #34d399;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 24px 16px 56px;
+    }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-ver {
+      font-size: 0.75rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .option-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .option-grid { grid-template-columns: 1fr; }
+    }
+
+    .opt-btn {
+      appearance: none;
+      background: #131720;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      font-family: inherit;
+    }
+
+    .opt-btn:hover:not(:disabled) {
+      background: var(--panel-hover);
+      border-color: #4b5670;
+    }
+
+    .opt-btn.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.09);
+    }
+
+    .opt-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .opt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      margin-bottom: 4px;
+    }
+
+    .opt-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: block;
+    }
+
+    .tag-wip {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #2b3242;
+      color: var(--muted);
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      background: #131720;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .dropzone p { margin: 4px 0; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      background: var(--accent-strong);
+      color: #fff;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent);
+      color: #08121a;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      appearance: none;
+      border: 1px solid #ef4444;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      background: rgba(220, 38, 38, 0.2);
+      color: #fecaca;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-danger:hover {
+      background: #dc2626;
+      color: #fff;
+    }
+
+    .btn-outline {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      background: #131720;
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-outline:hover {
+      border-color: var(--accent);
+    }
+
+    /* プレビュー映像 */
+    .preview-wrap {
+      margin-top: 14px;
+      background: #0a0c10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: none;
+      text-align: center;
+    }
+
+    .preview-wrap.visible { display: block; }
+
+    #previewVideo {
+      max-width: 100%;
+      max-height: 300px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    /* 進捗パネル */
+    .progress-bar-bg {
+      width: 100%;
+      height: 14px;
+      background: #11151e;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-strong), var(--accent));
+      transition: width 0.12s linear;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat-box {
+      background: #131720;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .stat-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: block;
+    }
+
+    .stat-val {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* 結果・合言葉・エラー */
+    .result-box {
+      background: #131720;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .result-box.ok { border-color: rgba(52, 211, 153, 0.5); }
+    .result-box.err { border-color: rgba(248, 113, 113, 0.6); }
+    .result-box.warn { border-color: rgba(251, 191, 36, 0.6); }
+
+    .result-title {
+      font-weight: 700;
+      font-size: 1.05rem;
+      margin: 0 0 8px;
+    }
+
+    .text-output {
+      width: 100%;
+      min-height: 120px;
+      max-height: 360px;
+      overflow: auto;
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      margin: 10px 0 12px;
+    }
+
+    .pass-form {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .pass-form input {
+      flex: 1;
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+
+    .pass-form input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .meta-line {
+      font-size: 0.82rem;
+      color: var(--muted);
+      word-break: break-all;
+      margin: 4px 0;
+    }
+
+    .err-text { color: var(--danger); font-weight: 700; }
+    .ok-text { color: var(--ok); font-weight: 700; }
+    .warn-text { color: var(--warn); font-weight: 700; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>いろドット（仮）— 受ける</h1>
+      <span class="badge-ver">仕様 v0.2 / 段 3</span>
+    </header>
+
+    <!-- 1. 読む方法を選ぶ -->
+    <section class="card">
+      <div class="card-title">1. 読む方法</div>
+      <div class="option-grid" id="methodGroup">
+        <button type="button" class="opt-btn selected" data-method="video">
+          <div class="opt-head"><span>動画ファイル</span></div>
+          <span class="opt-sub">録画・保存した WebM/MP4 や 1 枚静止画を撮り逃しなく読む</span>
+        </button>
+        <button type="button" class="opt-btn" data-method="screen">
+          <div class="opt-head"><span>画面共有</span></div>
+          <span class="opt-sub">点が流れているウィンドウやタブをリアルタイムに読む</span>
+        </button>
+        <button type="button" class="opt-btn" data-method="camera" disabled title="段 4 で実装予定">
+          <div class="opt-head">
+            <span>カメラ</span>
+            <span class="tag-wip">準備中</span>
+          </div>
+          <span class="opt-sub">スマホや PC のカメラで画面を撮って読む</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. 入力ソース -->
+    <section class="card" id="panelVideo">
+      <div class="card-title">2. 動画ファイル（または 1 枚の静止画）を選ぶ</div>
+      <div class="dropzone" id="videoDropzone">
+        <p><strong>クリックして動画・画像を選ぶ</strong> または ここにドロップ</p>
+        <p style="font-size:0.82rem;color:var(--muted);">WebM / MP4 などの動画、または 1 枚静止画 (PNG / JPG / WebP) に対応</p>
+      </div>
+      <input type="file" id="videoFileInput" accept="video/*,image/*" class="hidden" />
+      <div class="btn-row" style="margin-top:12px;">
+        <button type="button" class="btn-danger hidden" id="btnCancelVideo">読み取りを止める</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="panelScreen">
+      <div class="card-title">2. 画面共有で読む</div>
+      <p style="margin:0 0 12px;font-size:0.88rem;color:var(--muted);">
+        点が流れているウィンドウやタブを選んでください。画面の一部に小さく写っていても自動で検出して読み取ります。
+      </p>
+      <div class="btn-row">
+        <button type="button" class="btn-primary" id="btnStartScreen">画面共有を始める</button>
+        <button type="button" class="btn-danger hidden" id="btnStopScreen">止める</button>
+      </div>
+      <div class="preview-wrap" id="previewWrap">
+        <video id="previewVideo" muted playsinline></video>
+      </div>
+    </section>
+
+    <!-- 3. 受け取り状況 -->
+    <section class="card hidden" id="progressCard">
+      <div class="card-title">
+        <span id="statusHeading">受け取り中...</span>
+        <span id="statusPercent" style="color:var(--accent);">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">進み具合（ブロック）</span>
+          <span class="stat-val" id="statBlocks">0 / -</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">届いたコマ数</span>
+          <span class="stat-val" id="statValid">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">読めなかったコマ数</span>
+          <span class="stat-val" id="statRejected">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">強さの段</span>
+          <span class="stat-val" id="statMode">判定中</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 結果表示 -->
+    <section class="card hidden" id="resultCard">
+      <div class="card-title">結果</div>
+      <div id="resultContent"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    import {
+      peekEnvelopeHeader,
+      unpackEnvelope,
+      TRANSPORT,
+    } from './src/codec/index.js';
+    import {
+      decodeVideoBlob,
+      decodeImageBlob,
+      ScreenShareReceiver,
+    } from './src/receiver-engine.js';
+
+    let currentMethod = 'video';
+    let videoAbort = null;
+    let screenReceiver = null;
+    let lastRawEnvelope = null;
+
+    const methodGroup = document.getElementById('methodGroup');
+    const panelVideo = document.getElementById('panelVideo');
+    const panelScreen = document.getElementById('panelScreen');
+    const videoDropzone = document.getElementById('videoDropzone');
+    const videoFileInput = document.getElementById('videoFileInput');
+    const btnCancelVideo = document.getElementById('btnCancelVideo');
+    const btnStartScreen = document.getElementById('btnStartScreen');
+    const btnStopScreen = document.getElementById('btnStopScreen');
+    const previewWrap = document.getElementById('previewWrap');
+    const previewVideo = document.getElementById('previewVideo');
+
+    const progressCard = document.getElementById('progressCard');
+    const statusHeading = document.getElementById('statusHeading');
+    const statusPercent = document.getElementById('statusPercent');
+    const progressFill = document.getElementById('progressFill');
+    const statBlocks = document.getElementById('statBlocks');
+    const statValid = document.getElementById('statValid');
+    const statRejected = document.getElementById('statRejected');
+    const statMode = document.getElementById('statMode');
+
+    const resultCard = document.getElementById('resultCard');
+    const resultContent = document.getElementById('resultContent');
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function resetProgressUI(heading = '受け取り中...') {
+      progressCard.classList.remove('hidden');
+      resultCard.classList.add('hidden');
+      resultContent.innerHTML = '';
+      lastRawEnvelope = null;
+      statusHeading.textContent = heading;
+      statusPercent.textContent = '0%';
+      progressFill.style.width = '0%';
+      statBlocks.textContent = '0 / -';
+      statValid.textContent = '0';
+      statRejected.textContent = '0';
+      statMode.textContent = '判定中';
+    }
+
+    function updateProgressUI(stats) {
+      const pct = stats.numBlocks > 0
+        ? Math.min(100, Math.round((stats.decodedCount / stats.numBlocks) * 100))
+        : 0;
+      statusPercent.textContent = `${pct}%`;
+      progressFill.style.width = `${pct}%`;
+      statBlocks.textContent = stats.numBlocks > 0
+        ? `${stats.decodedCount} / ${stats.numBlocks}`
+        : '0 / -';
+      statValid.textContent = String(stats.validFrames ?? 0);
+      statRejected.textContent = String(stats.rejectedFrames ?? 0);
+      statMode.textContent = stats.modeLabel || '判定中';
+    }
+
+    // そろった包みの展開と表示（合言葉・ハッシュ検証・運び方分岐）
+    async function handleCompletedEnvelope(rawEnvelope, passphrase = '') {
+      lastRawEnvelope = rawEnvelope;
+      resultCard.classList.remove('hidden');
+
+      let header;
+      try {
+        header = peekEnvelopeHeader(rawEnvelope);
+      } catch {
+        showCorrupted('壊れています（包みの形式が正しくありません）');
+        return;
+      }
+
+      // 合言葉がかかっていて未入力の場合
+      if (header.encrypted && !passphrase) {
+        renderPassphrasePrompt(header, '');
+        return;
+      }
+
+      try {
+        const item = await unpackEnvelope(rawEnvelope, { passphrase });
+        statusHeading.textContent = '受け取り完了';
+        renderDeliveredItem(item);
+      } catch (err) {
+        if (err.code === 'PASSPHRASE_REQUIRED') {
+          renderPassphrasePrompt(header, '');
+        } else if (err.code === 'DECRYPTION_FAILED') {
+          renderPassphrasePrompt(header, '合言葉が違います');
+        } else if (err.code === 'HASH_MISMATCH' || err.code === 'DECOMPRESSION_FAILED' || err.code === 'INVALID_ENVELOPE') {
+          showCorrupted('壊れています（ハッシュが一致しないため保存できません）');
+        } else {
+          showCorrupted(`壊れています（${err.message || '復号エラー'}）`);
+        }
+      }
+    }
+
+    function showCorrupted(message) {
+      statusHeading.textContent = 'エラー';
+      resultCard.classList.remove('hidden');
+      resultContent.innerHTML = `
+        <div class="result-box err">
+          <div class="result-title err-text">壊れています</div>
+          <p style="margin:0;font-size:0.9rem;">${escapeHtml(message)}</p>
+        </div>
+      `;
+    }
+
+    function renderPassphrasePrompt(header, errorText) {
+      statusHeading.textContent = '合言葉の入力待ち';
+      resultContent.innerHTML = `
+        <div class="result-box warn">
+          <div class="result-title">合言葉がかかっています</div>
+          <p class="meta-line">運び方: ${escapeHtml(header.transportLabel)}</p>
+          <p style="margin:6px 0 0;font-size:0.88rem;">送る側で設定した合言葉を入力して開いてください。</p>
+          <form class="pass-form" id="passForm">
+            <input type="password" id="unlockPassInput" placeholder="合言葉を入力" autocomplete="off" />
+            <button type="submit" class="btn-primary">開く</button>
+          </form>
+          ${errorText ? `<p class="err-text" style="margin:8px 0 0;font-size:0.88rem;">${escapeHtml(errorText)}</p>` : ''}
+        </div>
+      `;
+      const form = document.getElementById('passForm');
+      const input = document.getElementById('unlockPassInput');
+      input.focus();
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleCompletedEnvelope(lastRawEnvelope, input.value);
+      });
+    }
+
+    function renderDeliveredItem(item) {
+      // 直接以外（P2P・置き場）の運び方
+      if (item.transportId !== TRANSPORT.DIRECT) {
+        const bodyText = item.text !== null
+          ? item.text
+          : new TextDecoder().decode(item.data);
+        resultContent.innerHTML = `
+          <div class="result-box warn">
+            <div class="result-title warn-text">この運び方はまだ準備中です（${escapeHtml(item.transportLabel)}）</div>
+            <p class="meta-line">ハッシュ検証: OK (${escapeHtml(item.sha256.slice(0, 16))}...)</p>
+            <p class="meta-line">大きさ: ${formatBytes(item.size)}</p>
+            <div class="text-output">${escapeHtml(bodyText)}</div>
+            <button type="button" class="btn-outline" id="btnCopyText">中身をコピー</button>
+          </div>
+        `;
+        bindCopyButton(bodyText);
+        return;
+      }
+
+      // 直接: 文字データ
+      if (item.isText) {
+        resultContent.innerHTML = `
+          <div class="result-box ok">
+            <div class="result-title ok-text">文字が届きました</div>
+            <p class="meta-line">大きさ: ${formatBytes(item.size)} / SHA-256: ${escapeHtml(item.sha256.slice(0, 16))}...</p>
+            <div class="text-output" id="receivedTextBox">${escapeHtml(item.text)}</div>
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="btnCopyText">コピー</button>
+            </div>
+          </div>
+        `;
+        bindCopyButton(item.text);
+        return;
+      }
+
+      // 直接: ファイルデータ
+      const filename = item.name || 'irodot-file.bin';
+      resultContent.innerHTML = `
+        <div class="result-box ok">
+          <div class="result-title ok-text">ファイルが届きました</div>
+          <p class="meta-line"><strong>ファイル名:</strong> ${escapeHtml(filename)}</p>
+          <p class="meta-line"><strong>大きさ:</strong> ${formatBytes(item.size)} (${item.size.toLocaleString()} バイト)</p>
+          <p class="meta-line"><strong>種類:</strong> ${escapeHtml(item.mime)}</p>
+          <p class="meta-line"><strong>SHA-256:</strong> ${escapeHtml(item.sha256)}</p>
+          <div class="btn-row" style="margin-top:14px;">
+            <button type="button" class="btn-primary" id="btnSaveFile">保存</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('btnSaveFile').addEventListener('click', () => {
+        const blob = new Blob([item.data], { type: item.mime || 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      });
+    }
+
+    function bindCopyButton(text) {
+      const btn = document.getElementById('btnCopyText');
+      if (!btn) return;
+      btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'コピーしました';
+          setTimeout(() => { btn.textContent = 'コピー'; }, 1800);
+        } catch {
+          btn.textContent = 'コピーに失敗しました';
+        }
+      });
+    }
+
+    // 読む方法の切替
+    methodGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-method]');
+      if (!btn || btn.disabled) return;
+      currentMethod = btn.dataset.method;
+      for (const b of methodGroup.querySelectorAll('button[data-method]')) {
+        b.classList.toggle('selected', b === btn);
+      }
+      panelVideo.classList.toggle('hidden', currentMethod !== 'video');
+      panelScreen.classList.toggle('hidden', currentMethod !== 'screen');
+      if (currentMethod !== 'screen' && screenReceiver) {
+        screenReceiver.stop();
+      }
+    });
+
+    // 動画・静止画ファイル読み取り
+    async function processSelectedFile(file) {
+      if (!file) return;
+      if (videoAbort) videoAbort.abort();
+      videoAbort = new AbortController();
+
+      resetProgressUI(`「${file.name}」を読み取り中...`);
+      btnCancelVideo.classList.remove('hidden');
+
+      try {
+        const isImage = file.type.startsWith('image/');
+        const res = isImage
+          ? await decodeImageBlob(file, { onProgress: updateProgressUI })
+          : await decodeVideoBlob(file, {
+              onProgress: updateProgressUI,
+              signal: videoAbort.signal,
+            });
+
+        updateProgressUI(res.stats);
+        if (res.completed && res.rawEnvelope) {
+          await handleCompletedEnvelope(res.rawEnvelope);
+        } else if (res.aborted) {
+          statusHeading.textContent = '読み取りを止めました';
+        } else {
+          statusHeading.textContent = 'そろいませんでした';
+          resultCard.classList.remove('hidden');
+          resultContent.innerHTML = `
+            <div class="result-box err">
+              <div class="result-title err-text">最後までそろいませんでした</div>
+              <p style="margin:0;font-size:0.88rem;">
+                届いたブロック: ${res.stats.decodedCount} / ${res.stats.numBlocks || '-'}
+                （届いたコマ: ${res.stats.validFrames}, 読めなかったコマ: ${res.stats.rejectedFrames}）
+              </p>
+            </div>
+          `;
+        }
+      } catch (err) {
+        showCorrupted(err.message || 'ファイルの読み込みに失敗しました');
+      } finally {
+        btnCancelVideo.classList.add('hidden');
+        videoAbort = null;
+        videoFileInput.value = '';
+      }
+    }
+
+    videoDropzone.addEventListener('click', () => videoFileInput.click());
+    videoFileInput.addEventListener('change', () => processSelectedFile(videoFileInput.files[0]));
+    videoDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      videoDropzone.classList.add('dragover');
+    });
+    videoDropzone.addEventListener('dragleave', () => videoDropzone.classList.remove('dragover'));
+    videoDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      videoDropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        processSelectedFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    btnCancelVideo.addEventListener('click', () => {
+      if (videoAbort) videoAbort.abort();
+    });
+
+    // 画面共有読み取り
+    btnStartScreen.addEventListener('click', async () => {
+      resetProgressUI('画面共有から読み取り中...');
+      btnStartScreen.disabled = true;
+      btnStopScreen.classList.remove('hidden');
+      previewWrap.classList.add('visible');
+
+      screenReceiver = new ScreenShareReceiver({
+        videoElement: previewVideo,
+        onProgress: updateProgressUI,
+        onComplete: async ({ rawEnvelope, stats }) => {
+          updateProgressUI(stats);
+          await handleCompletedEnvelope(rawEnvelope);
+        },
+        onStop: () => {
+          btnStartScreen.disabled = false;
+          btnStopScreen.classList.add('hidden');
+          previewWrap.classList.remove('visible');
+          if (!lastRawEnvelope) {
+            statusHeading.textContent = '画面共有を止めました';
+          }
+        },
+        onError: (err) => {
+          console.error(err);
+        },
+      });
+
+      try {
+        await screenReceiver.start();
+      } catch (err) {
+        btnStartScreen.disabled = false;
+        btnStopScreen.classList.add('hidden');
+        previewWrap.classList.remove('visible');
+        statusHeading.textContent = '画面共有を開始できませんでした';
+        resultCard.classList.remove('hidden');
+        resultContent.innerHTML = `
+          <div class="result-box err">
+            <div class="result-title err-text">画面共有を開始できませんでした</div>
+            <p style="margin:0;font-size:0.88rem;">${escapeHtml(err.message || String(err))}</p>
+          </div>
+        `;
+      }
+    });
+
+    btnStopScreen.addEventListener('click', () => {
+      if (screenReceiver) screenReceiver.stop();
+    });
+  </script>
+</body>
+</html>
