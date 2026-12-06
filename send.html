@@ -360,6 +360,44 @@
       min-height: 1.2em;
     }
 
+    .export-box {
+      display: none;
+      margin-top: 14px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.88rem;
+    }
+    .export-box.visible { display: block; }
+    .export-box textarea {
+      width: 100%;
+      margin: 8px 0;
+      font-family: ui-monospace, monospace;
+      font-size: 0.78rem;
+      background: #0a0c10;
+      color: inherit;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+      word-break: break-all;
+    }
+    .export-bar {
+      height: 10px;
+      margin: 8px 0;
+      background: #11151e;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    #exportFill { height: 100%; width: 0; background: var(--accent); }
+    .obs-note { margin-top: 6px; color: var(--muted); }
+
+    /* 配信用の表示：点だけを窓いっぱいに出す */
+    body.obs-only { background: #000; margin: 0; overflow: hidden; }
+    body.obs-only > :not(.player-overlay) { display: none !important; }
+    body.obs-only .player-overlay { padding: 0; }
+    body.obs-only .player-hud { display: none; }
+    body.obs-only #dotCanvas { max-width: 100vw; max-height: 100vh; box-shadow: none; }
+
     /* 全画面再生オーバーレイ */
     .player-overlay {
       position: fixed;
@@ -546,10 +584,21 @@
       </div>
       <div class="actions">
         <button type="button" class="btn-primary" id="btnStart" disabled>流す</button>
-        <button type="button" class="btn-secondary" disabled title="段 5 で実装予定">動画に書き出す（準備中）</button>
-        <button type="button" class="btn-secondary" disabled title="段 5 で実装予定">配信用の URL（準備中）</button>
+        <button type="button" class="btn-secondary" id="btnExport" disabled>動画に書き出す</button>
+        <button type="button" class="btn-secondary" id="btnObsUrl" disabled>配信用の URL</button>
       </div>
       <div class="error-msg" id="errorMsg"></div>
+      <div class="export-box" id="exportBox">
+        <div id="exportStatus"></div>
+        <div class="export-bar"><div id="exportFill"></div></div>
+        <button type="button" class="btn-secondary" id="btnExportCancel">書き出しを止める</button>
+      </div>
+      <div class="export-box" id="obsBox">
+        <div>OBS のブラウザソースに、この URL を入れてください。幅と高さは同じ数にします（例 1080 × 1080）。</div>
+        <textarea id="obsUrl" readonly rows="3"></textarea>
+        <button type="button" class="btn-secondary" id="btnObsCopy">コピー</button>
+        <div class="obs-note" id="obsNote"></div>
+      </div>
     </section>
   </div>
 
@@ -576,6 +625,7 @@
       estimateTransfer,
       getMode,
       TRANSPORT,
+      FountainEncoder,
     } from './src/codec/index.js';
 
     // 状態
@@ -604,6 +654,16 @@
     const singleFrameNote = document.getElementById('singleFrameNote');
     const adviceWarn = document.getElementById('adviceWarn');
     const btnStart = document.getElementById('btnStart');
+    const btnExport = document.getElementById('btnExport');
+    const btnObsUrl = document.getElementById('btnObsUrl');
+    const exportBox = document.getElementById('exportBox');
+    const exportStatus = document.getElementById('exportStatus');
+    const exportFill = document.getElementById('exportFill');
+    const btnExportCancel = document.getElementById('btnExportCancel');
+    const obsBox = document.getElementById('obsBox');
+    const obsUrl = document.getElementById('obsUrl');
+    const btnObsCopy = document.getElementById('btnObsCopy');
+    const obsNote = document.getElementById('obsNote');
     const errorMsg = document.getElementById('errorMsg');
 
     const playerOverlay = document.getElementById('playerOverlay');
@@ -651,6 +711,8 @@
         singleFrameNote.classList.remove('visible');
         adviceWarn.classList.remove('visible');
         btnStart.disabled = true;
+        btnExport.disabled = true;
+        btnObsUrl.disabled = true;
         return;
       }
 
@@ -664,6 +726,8 @@
       singleFrameNote.classList.toggle('visible', est.isSingleFrame);
       adviceWarn.classList.toggle('visible', selectedMode !== 'fast' && est.estimatedSeconds >= 60);
       btnStart.disabled = false;
+      btnExport.disabled = false;
+      btnObsUrl.disabled = false;
     }
 
     // タブ切替
@@ -763,20 +827,13 @@
       }
     });
 
-    // 「流す」開始
-    btnStart.addEventListener('click', async () => {
-      errorMsg.textContent = '';
+    // 入力から送る物を作る。流す・書き出す・配信用の URL で共通
+    async function buildSender() {
       const passphrase = useLock.checked ? passphraseInput.value : '';
       if (useLock.checked && !passphrase) {
-        errorMsg.textContent = '合言葉を入力してください。';
         passphraseInput.focus();
-        return;
+        throw new Error('合言葉を入力してください。');
       }
-
-      btnStart.disabled = true;
-      btnStart.textContent = '準備中...';
-
-      try {
         let payloadData;
         let name = '';
         let mime = '';
@@ -797,7 +854,7 @@
           isText = true;
         }
 
-        activeSender = await IrodotSender.create({
+        const sender = await IrodotSender.create({
           modeKey: selectedMode,
           data: payloadData,
           name,
@@ -806,6 +863,13 @@
           transport: TRANSPORT.DIRECT,
           passphrase,
         });
+        return { sender, name, isText };
+    }
+
+    function startPlayback(sender, label) {
+        activeSender = sender;
+        const isText = label === null;
+        const name = label;
 
         const est = activeSender.estimate;
         hudName.textContent = isText ? '文字データ' : name;
@@ -832,14 +896,161 @@
           const intervalMs = Math.round(1000 / activeSender.mode.fps);
           timerId = setInterval(drawNext, intervalMs);
         }
+    }
+
+    // 「流す」開始
+    btnStart.addEventListener('click', async () => {
+      errorMsg.textContent = '';
+      btnStart.disabled = true;
+      btnStart.textContent = '準備中...';
+      try {
+        const { sender, name, isText } = await buildSender();
+        startPlayback(sender, isText ? null : name);
       } catch (err) {
         errorMsg.textContent = err?.message || '開始できませんでした';
         stopPlayback();
       } finally {
         btnStart.textContent = '流す';
+        // updateEstimateUI はエラーの文を消すので、失敗の知らせを残す
+        const msg = errorMsg.textContent;
         updateEstimateUI();
+        errorMsg.textContent = msg;
       }
     });
+
+    // 動画に書き出す。読み手は動画を 1 コマずつ読むので、本番の速さで録る
+    let exportAbort = null;
+    function pickRecorderMime() {
+      const list = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+      return list.find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
+    }
+
+    btnExport.addEventListener('click', async () => {
+      errorMsg.textContent = '';
+      const mimeType = pickRecorderMime();
+      if (!mimeType) {
+        errorMsg.textContent = 'このブラウザは動画の書き出しに対応していません。';
+        return;
+      }
+      let built;
+      try {
+        built = await buildSender();
+      } catch (err) {
+        errorMsg.textContent = err?.message || '書き出せませんでした';
+        return;
+      }
+      const { sender, name, isText } = built;
+      const fps = sender.mode.fps;
+      // 途中から見た人や撮り逃した人もそろうよう、ブロック数より多めに入れる
+      const total = sender.isSingleFrame ? fps * 3 : Math.ceil(sender.numBlocks * 1.6) + fps * 2;
+      const canvas = document.createElement('canvas');
+      sender.nextFrameToCanvas(canvas);
+      const stream = canvas.captureStream(0);
+      const track = stream.getVideoTracks()[0];
+      const chunks = [];
+      // 低いビットレートだと点がつぶれる
+      const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
+      const stopped = new Promise((res) => {
+        rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+        rec.onstop = () => res(new Blob(chunks, { type: mimeType.split(';')[0] }));
+      });
+      exportAbort = new AbortController();
+      exportBox.classList.add('visible');
+      btnExport.disabled = true;
+      rec.start(500);
+      const sec = (total / fps);
+      for (let i = 0; i < total && !exportAbort.signal.aborted; i++) {
+        if (i > 0 && !sender.isSingleFrame) sender.nextFrameToCanvas(canvas);
+        track.requestFrame();
+        exportFill.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
+        exportStatus.textContent = `書き出し中 ${i + 1} / ${total} コマ（動画の長さ ${formatDuration(sec)}）`;
+        await new Promise((r) => setTimeout(r, 1000 / fps));
+      }
+      const aborted = exportAbort.signal.aborted;
+      await new Promise((r) => setTimeout(r, 400));
+      rec.requestData();
+      rec.stop();
+      const blob = await stopped;
+      track.stop();
+      btnExport.disabled = false;
+      if (aborted) {
+        exportStatus.textContent = '書き出しを止めました。';
+        return;
+      }
+      const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+      const base = isText ? 'text' : name.replace(/\.[^.]+$/, '');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${base}.irodot.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      exportStatus.textContent = `書き出しました：${a.download}（${formatBytes(blob.size)}）`;
+    });
+
+    btnExportCancel.addEventListener('click', () => exportAbort?.abort());
+
+    // 配信用の URL：包んだ中身を URL の # の後ろに入れる。# の後ろはサーバーに送られない
+    const OBS_MAX_CHARS = 1_500_000;
+    function toBase64Url(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function fromBase64Url(str) {
+      const b = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+      const out = new Uint8Array(b.length);
+      for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
+      return out;
+    }
+
+    btnObsUrl.addEventListener('click', async () => {
+      errorMsg.textContent = '';
+      try {
+        const { sender } = await buildSender();
+        const b64 = toBase64Url(sender.envelopeBytes);
+        if (b64.length > OBS_MAX_CHARS) {
+          errorMsg.textContent = 'URL に入れるには大きすぎます。動画に書き出すか、OBS のウィンドウキャプチャで送る画面を映してください。';
+          return;
+        }
+        const url = `${location.origin}${location.pathname}#obs=${sender.mode.key}.${b64}`;
+        obsUrl.value = url;
+        obsBox.classList.add('visible');
+        obsNote.textContent = useLock.checked
+          ? '合言葉をかけてあるので、URL を見られても中身は読めません。'
+          : '合言葉をかけていないので、URL を見た人は中身を取り出せます。';
+      } catch (err) {
+        errorMsg.textContent = err?.message || 'URL を作れませんでした';
+      }
+    });
+
+    btnObsCopy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(obsUrl.value);
+        btnObsCopy.textContent = 'コピーしました';
+      } catch {
+        obsUrl.select();
+        btnObsCopy.textContent = '選んだので Ctrl+C でコピーしてください';
+      }
+      setTimeout(() => { btnObsCopy.textContent = 'コピー'; }, 2000);
+    });
+
+    // #obs= で開かれたときは、点だけを流し続ける
+    (function bootObs() {
+      const m = location.hash.match(/^#obs=(hard|normal|fast)\.([A-Za-z0-9_-]+)$/);
+      if (!m) return;
+      try {
+        const mode = getMode(m[1]);
+        const bytes = fromBase64Url(m[2]);
+        const fountain = new FountainEncoder(bytes, mode.blockSize);
+        const sender = new IrodotSender(mode, bytes, { transport: 'direct' }, fountain);
+        document.body.classList.add('obs-only');
+        startPlayback(sender, '配信');
+      } catch (err) {
+        document.body.textContent = 'この URL は読めませんでした。';
+      }
+    })();
 
     updateEstimateUI();
   </script>
