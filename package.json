@@ -1,9 +1,10 @@
 {
   "name": "irodot",
   "version": "0.1.0",
-  "description": "いろドット（仮）- 画面の色の点でファイルや文字を送るツール",
+  "description": "Send files and text through colored dots on a screen",
   "type": "module",
   "scripts": {
     "test": "node test/run.js"
-  }
+  },
+  "license": "Apache-2.0"
 }
