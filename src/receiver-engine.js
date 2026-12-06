@@ -356,8 +356,9 @@ async function readVideoWithSeek(video, feed, { onProgress, signal }) {
  * 画面共有 (getDisplayMedia) を開始して映像からリアルタイムに読み続けるコントローラ
  */
 export class ScreenShareReceiver {
-  constructor({ videoElement, onProgress, onComplete, onStop, onError }) {
+  constructor({ videoElement, onProgress, onComplete, onStop, onError, getStream }) {
     this.video = videoElement;
+    this.getStream = getStream || null;
     this.onProgress = onProgress;
     this.onComplete = onComplete;
     this.onStop = onStop;
@@ -370,16 +371,19 @@ export class ScreenShareReceiver {
   }
 
   async start() {
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
-      throw new Error('このブラウザは画面共有 (getDisplayMedia) に対応していません');
+    if (this.getStream) {
+      this.stream = await this.getStream();
+    } else {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+        throw new Error('このブラウザは画面共有 (getDisplayMedia) に対応していません');
+      }
+      this.stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          frameRate: { ideal: 30, max: 60 },
+        },
+        audio: false,
+      });
     }
-
-    this.stream = await navigator.mediaDevices.getDisplayMedia({
-      video: {
-        frameRate: { ideal: 30, max: 60 },
-      },
-      audio: false,
-    });
 
     const [track] = this.stream.getVideoTracks();
     if (track) {
@@ -442,5 +446,43 @@ export class ScreenShareReceiver {
     }
     this.video.srcObject = null;
     this.onStop?.();
+  }
+}
+
+/**
+ * カメラで画面を撮って読み続ける。読み方は画面共有と同じで、映像の出どころだけが違う
+ */
+export class CameraReceiver extends ScreenShareReceiver {
+  constructor(options) {
+    super({
+      ...options,
+      getStream: () => CameraReceiver.openCamera(options.deviceId),
+    });
+  }
+
+  static async openCamera(deviceId) {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      // http で LAN の IP を開くと、スマホのブラウザはカメラを出さない
+      throw new Error('このブラウザではカメラを使えません。https のページで開いてください');
+    }
+    // 点が細かいので、できるだけ高い解像度で撮る
+    const video = {
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+      frameRate: { ideal: 30 },
+    };
+    if (deviceId) video.deviceId = { exact: deviceId };
+    else video.facingMode = { ideal: 'environment' };
+    return navigator.mediaDevices.getUserMedia({ video, audio: false });
+  }
+
+  static async listCameras() {
+    if (!navigator.mediaDevices?.enumerateDevices) return [];
+    const all = await navigator.mediaDevices.enumerateDevices();
+    return all.filter((d) => d.kind === 'videoinput');
+  }
+
+  get currentDeviceId() {
+    return this.stream?.getVideoTracks()[0]?.getSettings().deviceId || null;
   }
 }

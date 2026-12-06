@@ -236,7 +236,7 @@
 
     .preview-wrap.visible { display: block; }
 
-    #previewVideo {
+    #previewVideo, #cameraVideo {
       max-width: 100%;
       max-height: 300px;
       display: block;
@@ -378,11 +378,8 @@
           <div class="opt-head"><span>画面共有</span></div>
           <span class="opt-sub">点が流れているウィンドウやタブをリアルタイムに読む</span>
         </button>
-        <button type="button" class="opt-btn" data-method="camera" disabled title="段 4 で実装予定">
-          <div class="opt-head">
-            <span>カメラ</span>
-            <span class="tag-wip">準備中</span>
-          </div>
+        <button type="button" class="opt-btn" data-method="camera">
+          <div class="opt-head"><span>カメラ</span></div>
           <span class="opt-sub">スマホや PC のカメラで画面を撮って読む</span>
         </button>
       </div>
@@ -412,6 +409,21 @@
       </div>
       <div class="preview-wrap" id="previewWrap">
         <video id="previewVideo" muted playsinline></video>
+      </div>
+    </section>
+
+    <section class="card hidden" id="panelCamera">
+      <div class="card-title">2. カメラで読む</div>
+      <p style="margin:0 0 12px;font-size:0.88rem;color:var(--muted);">
+        点が流れている画面にカメラを向けてください。四隅の印が 4 つとも映るようにします。
+      </p>
+      <div class="btn-row">
+        <button type="button" class="btn-primary" id="btnStartCamera">カメラを使う</button>
+        <button type="button" class="btn-outline hidden" id="btnSwitchCamera">カメラを切り替える</button>
+        <button type="button" class="btn-danger hidden" id="btnStopCamera">止める</button>
+      </div>
+      <div class="preview-wrap" id="cameraWrap">
+        <video id="cameraVideo" muted playsinline></video>
       </div>
     </section>
 
@@ -461,6 +473,7 @@
       decodeVideoBlob,
       decodeImageBlob,
       ScreenShareReceiver,
+      CameraReceiver,
     } from './src/receiver-engine.js';
 
     let currentMethod = 'video';
@@ -471,6 +484,13 @@
     const methodGroup = document.getElementById('methodGroup');
     const panelVideo = document.getElementById('panelVideo');
     const panelScreen = document.getElementById('panelScreen');
+    const panelCamera = document.getElementById('panelCamera');
+    const btnStartCamera = document.getElementById('btnStartCamera');
+    const btnSwitchCamera = document.getElementById('btnSwitchCamera');
+    const btnStopCamera = document.getElementById('btnStopCamera');
+    const cameraWrap = document.getElementById('cameraWrap');
+    const cameraVideo = document.getElementById('cameraVideo');
+    let cameraReceiver = null;
     const videoDropzone = document.getElementById('videoDropzone');
     const videoFileInput = document.getElementById('videoFileInput');
     const btnCancelVideo = document.getElementById('btnCancelVideo');
@@ -689,8 +709,12 @@
       }
       panelVideo.classList.toggle('hidden', currentMethod !== 'video');
       panelScreen.classList.toggle('hidden', currentMethod !== 'screen');
+      panelCamera.classList.toggle('hidden', currentMethod !== 'camera');
       if (currentMethod !== 'screen' && screenReceiver) {
         screenReceiver.stop();
+      }
+      if (currentMethod !== 'camera' && cameraReceiver) {
+        cameraReceiver.stop();
       }
     });
 
@@ -804,6 +828,73 @@
 
     btnStopScreen.addEventListener('click', () => {
       if (screenReceiver) screenReceiver.stop();
+    });
+
+    async function startCamera(deviceId) {
+      resetProgressUI('カメラから読み取り中...');
+      btnStartCamera.disabled = true;
+      btnStopCamera.classList.remove('hidden');
+      cameraWrap.classList.add('visible');
+
+      cameraReceiver = new CameraReceiver({
+        videoElement: cameraVideo,
+        deviceId,
+        onProgress: updateProgressUI,
+        onComplete: async ({ rawEnvelope, stats }) => {
+          updateProgressUI(stats);
+          await handleCompletedEnvelope(rawEnvelope);
+        },
+        onStop: () => {
+          btnStartCamera.disabled = false;
+          btnStopCamera.classList.add('hidden');
+          btnSwitchCamera.classList.add('hidden');
+          cameraWrap.classList.remove('visible');
+          if (!lastRawEnvelope) {
+            statusHeading.textContent = 'カメラを止めました';
+          }
+        },
+        onError: (err) => {
+          console.error(err);
+        },
+      });
+
+      try {
+        await cameraReceiver.start();
+        // ラベルや台数は、許可をもらったあとでないと取れない
+        const cams = await CameraReceiver.listCameras();
+        btnSwitchCamera.classList.toggle('hidden', cams.length < 2);
+      } catch (err) {
+        btnStartCamera.disabled = false;
+        btnStopCamera.classList.add('hidden');
+        cameraWrap.classList.remove('visible');
+        statusHeading.textContent = 'カメラを開始できませんでした';
+        resultCard.classList.remove('hidden');
+        const msg = err && err.name === 'NotAllowedError'
+          ? 'カメラの使用が許可されませんでした。ブラウザの設定でこのページのカメラを許可してください。'
+          : (err.message || String(err));
+        resultContent.innerHTML = `
+          <div class="result-box err">
+            <div class="result-title err-text">カメラを開始できませんでした</div>
+            <p style="margin:0;font-size:0.88rem;">${escapeHtml(msg)}</p>
+          </div>
+        `;
+      }
+    }
+
+    btnStartCamera.addEventListener('click', () => startCamera());
+
+    btnSwitchCamera.addEventListener('click', async () => {
+      const cams = await CameraReceiver.listCameras();
+      if (cams.length < 2 || !cameraReceiver) return;
+      const cur = cameraReceiver.currentDeviceId;
+      const idx = cams.findIndex((c) => c.deviceId === cur);
+      const next = cams[(idx + 1) % cams.length].deviceId;
+      cameraReceiver.stop();
+      await startCamera(next);
+    });
+
+    btnStopCamera.addEventListener('click', () => {
+      if (cameraReceiver) cameraReceiver.stop();
     });
   </script>
 </body>
