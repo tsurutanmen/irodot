@@ -41,13 +41,14 @@ function fillRectRGBA(data, imgWidth, x0, y0, w, h, r, g, b) {
  * シンボル配列から 1 コマの RGBA 画像バッファを生成する（Node / ブラウザ両対応）
  * @param {Uint8Array} symbols encodeFrameSymbols の戻り値
  * @param {string|number} modeKey 'hard' | 'normal' | 'fast'
- * @param {{ cellPixels?: number }} [options] 1セルあたりのピクセル数（既定: hard=10, normal=8, fast=6）
+ * @param {{ cellPixels?: number }} [options] 1セルあたりのピクセル数（既定: hard=16, normal=8, fast=8）
  * @returns {{ width: number, height: number, data: Uint8ClampedArray, cellPixels: number, quietZone: number, gridSize: number }}
  */
 export function renderFrameToRGBA(symbols, modeKey, options = {}) {
   const mode = getMode(modeKey);
   const N = mode.gridSize;
-  const defaultCellPx = mode.key === 'hard' ? 10 : mode.key === 'normal' ? 8 : 6;
+  // 動画の圧縮は 8px の区切りで行うので、点も 8 の倍数にそろえる。はやいを 6px にすると VP9 で多くのコマが読めなくなった
+  const defaultCellPx = mode.key === 'hard' ? 16 : 8;
   const cellPixels = Math.max(2, Math.floor(options.cellPixels ?? defaultCellPx));
   const totalCells = N + QUIET_ZONE * 2;
   const width = totalCells * cellPixels;

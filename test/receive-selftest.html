@@ -246,10 +246,11 @@
         recorder.onerror = (e) => reject(e.error || new Error('MediaRecorder error'));
       });
 
-      recorder.start();
+      // 区切りを渡さないと、数コマだけの短い録画で中身が空のファイルになった
+      recorder.start(250);
 
-      // 録画の 1 コマ間隔（MediaRecorder が確実に各コマを取り込めるよう 34ms ≒ 30fps）
-      const frameDelayMs = 34;
+      // 34ms 間隔では録画側でコマが落ちて足りなくなった。1 コマを 66ms 見せる
+      const frameDelayMs = 66;
       for (let f = 0; f < totalFrames; f++) {
         if (signal.aborted) break;
         sender.nextFrameToCanvas(recCanvas);
@@ -260,6 +261,8 @@
         await new Promise((r) => setTimeout(r, frameDelayMs));
       }
 
+      await new Promise((r) => setTimeout(r, 400));
+      recorder.requestData();
       recorder.stop();
       const blob = await stopped;
       for (const t of stream.getTracks()) t.stop();
@@ -304,10 +307,10 @@
             mime: 'application/octet-stream',
           });
 
-          // 系統的フェーズ + 余裕分の修復コマ（1枚なら 3 コマ同じ絵を録って確実に読めるように）
+          // 録画では、はやいの段で 3 割ほどコマが落ちた。本番は流し続けるので、ここも多めに録る
           const totalFrames = sender.isSingleFrame
             ? 3
-            : Math.ceil(sender.numBlocks * 1.25) + 4;
+            : Math.ceil(sender.numBlocks * 1.6) + 10;
 
           results[i].numBlocks = sender.numBlocks;
           results[i].recordedFrames = totalFrames;
