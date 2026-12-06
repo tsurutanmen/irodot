@@ -1,0 +1,9 @@
+{
+  // 自分の Cloudflare に置くときの設定。name は好きな名前に替えてよい
+  "name": "irodot",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "none"
+  }
+}

@@ -38,6 +38,17 @@ python -m http.server 8000
 
 `http://localhost:8000/send.html` と `http://localhost:8000/receive.html` を開きます。
 
+### 自分の Cloudflare に置く
+
+スマホのカメラで使うには https のページが要ります。Cloudflare Workers の無料の枠に、静的なファイルとして置けます。
+
+```
+npx wrangler login
+npx wrangler deploy
+```
+
+`https://irodot.<あなたのサブドメイン>.workers.dev/send` と `/receive` で開けます。名前は `wrangler.jsonc` の `name` で変えられます。置かれるのは `send.html`・`receive.html`・`src/` だけで、ほかは `.assetsignore` で外しています。
+
 ### 強さの段
 
 | 段 | 色 | 格子 | 1 秒のコマ | 1 コマの量 | 向く場面 |
@@ -112,6 +123,17 @@ The camera needs https or localhost. To run locally:
 ```
 python -m http.server 8000
 ```
+
+### Deploy to your own Cloudflare
+
+The camera needs an https page. You can host irodot as static files on the Cloudflare Workers free plan:
+
+```
+npx wrangler login
+npx wrangler deploy
+```
+
+Then open `https://irodot.<your-subdomain>.workers.dev/send` and `/receive`. Change `name` in `wrangler.jsonc` to use another name. Only `send.html`, `receive.html` and `src/` are uploaded; everything else is listed in `.assetsignore`.
 
 ### Tests
 

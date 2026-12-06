@@ -1,0 +1,11 @@
+.git
+.gitignore
+.assetsignore
+wrangler.jsonc
+node_modules
+.wrangler
+test
+PROGRESS.md
+README.md
+LICENSE
+package.json
